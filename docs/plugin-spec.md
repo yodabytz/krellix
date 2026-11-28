@@ -52,6 +52,18 @@ For remote windows, use telemetry from the selected server only. A
 local-only plugin should return no monitors when `RemoteSource::instance()`
 is set, even if that remote connection is currently down.
 
+## Background services
+
+A factory can also declare the optional
+[`IKrellixBackgroundPlugin`](../src/sdk/KrellixBackgroundPlugin.h) interface.
+Use both interfaces in `Q_INTERFACES` and retain `KrellixPlugin_iid` as the
+Qt module IID. The host owns the service returned by `createService` and
+destroys it before the window and theme go away. Create timers with a QObject
+context owned by the service. The service can supply a Qt settings page; no
+monitor is required. Theme automation uses the host's callbacks rather than
+changing saved theme, dimensions, or monitor state. Older hosts ignore the
+optional interface.
+
 ## Building and compatibility
 
 Use the matching Krellix source tree and build setup. Linux modules resolve

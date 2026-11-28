@@ -1229,6 +1229,7 @@ SettingsDialog::SettingsDialog(Theme *theme, KrellmailOAuthBroker *krellmailOAut
 
         if (m_pluginList->count() == 0) {
             auto *empty = new QLabel(QStringLiteral("No editable plugins installed."), m_pluginStack);
+            empty->setObjectName(QStringLiteral("no-plugin-settings"));
             empty->setAlignment(Qt::AlignCenter);
             m_pluginList->addItem(QStringLiteral("(none)"));
             m_pluginStack->addWidget(empty);
@@ -1872,6 +1873,19 @@ SettingsDialog::SettingsDialog(Theme *theme, KrellmailOAuthBroker *krellmailOAut
     populatePlugins();
 }
 
+void SettingsDialog::addPluginSettingsPage(const QString &name, QWidget *page)
+{
+    if (!page) return;
+    if (auto *empty = m_pluginStack->findChild<QLabel *>(QStringLiteral("no-plugin-settings"))) {
+        m_pluginStack->removeWidget(empty);
+        delete empty;
+        m_pluginList->clear();
+    }
+    m_pluginStack->addWidget(page);
+    m_pluginList->addItem(name);
+    if (m_pluginList->currentRow() < 0) m_pluginList->setCurrentRow(0);
+}
+
 SettingsDialog::~SettingsDialog() = default;
 
 void SettingsDialog::closeEvent(QCloseEvent *event)
@@ -1894,9 +1908,7 @@ void SettingsDialog::loadFromSettings()
 {
     QSettings s;
 
-    const QString currentTheme = s.value(QStringLiteral("theme/name"),
-                                         QStringLiteral("default")).toString();
-    const int themeIdx = m_themeCombo->findText(currentTheme);
+    const int themeIdx = m_themeCombo->findText(m_theme->name());
     if (themeIdx >= 0) m_themeCombo->setCurrentIndex(themeIdx);
 
     m_alwaysOnTop  ->setChecked(s.value(QStringLiteral("window/always_on_top"), false).toBool());

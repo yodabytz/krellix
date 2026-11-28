@@ -176,14 +176,19 @@ QString Theme::canonicalize(const QString &path)
 
 bool Theme::load(const QString &name)
 {
+    return loadInternal(name, true);
+}
+
+bool Theme::tryLoad(const QString &name)
+{
+    return loadInternal(name, false);
+}
+
+bool Theme::loadInternal(const QString &name, bool fallbackToDefaults)
+{
     if (!isSafeThemeName(name)) {
         qCWarning(lcTheme) << "refusing unsafe theme name" << name;
         return false;
-    }
-
-    if (!m_jsonPath.isEmpty()) {
-        m_watcher->removePath(m_jsonPath);
-        m_jsonPath.clear();
     }
 
     for (const QString &root : searchPaths()) {
@@ -200,12 +205,12 @@ bool Theme::load(const QString &name)
             continue;
         }
 
-        loadDefaults();
-        if (!parseJsonFile(canonJson)) {
+        if (!parseJsonFile(canonJson, true)) {
             qCWarning(lcTheme) << "failed to parse" << canonJson;
             continue;
         }
 
+        if (!m_jsonPath.isEmpty()) m_watcher->removePath(m_jsonPath);
         m_name     = name;
         m_rootDir  = canonicalize(candidateDir);
         m_jsonPath = canonJson;
@@ -215,6 +220,11 @@ bool Theme::load(const QString &name)
         return true;
     }
 
+    if (!fallbackToDefaults) return false;
+    if (!m_jsonPath.isEmpty()) {
+        m_watcher->removePath(m_jsonPath);
+        m_jsonPath.clear();
+    }
     qCWarning(lcTheme) << "theme" << name << "not found; using built-in defaults";
     loadDefaults();
     m_name = QStringLiteral("default");
@@ -285,7 +295,7 @@ void Theme::loadDefaults()
     m_metrics.insert(QStringLiteral("chart_grid_lines"), 5);
 }
 
-bool Theme::parseJsonFile(const QString &path)
+bool Theme::parseJsonFile(const QString &path, bool resetOnSuccess)
 {
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) return false;
@@ -302,6 +312,7 @@ bool Theme::parseJsonFile(const QString &path)
         return false;
     }
     const QJsonObject root = doc.object();
+    if (resetOnSuccess) loadDefaults();
 
     const QJsonValue colorsVal = root.value(QStringLiteral("colors"));
     if (colorsVal.isObject()) {

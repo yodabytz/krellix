@@ -2,6 +2,7 @@
 #include "remote/RemoteSource.h"
 
 #include "monitors/MonitorBase.h"
+#include "sdk/KrellixBackgroundPlugin.h"
 #include "sdk/KrellixPlugin.h"
 
 #include <QCoreApplication>
@@ -144,6 +145,9 @@ QList<MonitorBase *> PluginLoader::discoverAndLoad(Theme *theme,
             }
             m_loaders.append(loader);
             m_plugins.append(plugin);
+            if (auto *background = qobject_cast<IKrellixBackgroundPlugin *>(instance)) {
+                if (!m_backgroundPlugins.contains(background)) m_backgroundPlugins.append(background);
+            }
             ++loaded;
         }
     }

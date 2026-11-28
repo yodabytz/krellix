@@ -35,6 +35,7 @@ class SettingsDialog : public QDialog
 public:
     explicit SettingsDialog(Theme *theme, KrellmailOAuthBroker *krellmailOAuth, QWidget *parent = nullptr);
     ~SettingsDialog() override;
+    void addPluginSettingsPage(const QString &name, QWidget *page);
 
 signals:
     void themeNameChanged(const QString &name);

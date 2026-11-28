@@ -8,6 +8,7 @@
 class MonitorBase;
 class Theme;
 class IKrellixPlugin;
+class IKrellixBackgroundPlugin;
 class QPluginLoader;
 
 // Discovers, validates, and loads krellix plugins (Qt shared libraries
@@ -39,10 +40,12 @@ public:
                                               QObject *monitorParent);
 
     QList<IKrellixPlugin *> loadedPlugins() const { return m_plugins; }
+    const QList<IKrellixBackgroundPlugin *> &backgroundPlugins() const { return m_backgroundPlugins; }
 
 private:
     QList<QPluginLoader *>  m_loaders;
     QList<IKrellixPlugin *> m_plugins;     // non-owning; loaders own QObject
+    QList<IKrellixBackgroundPlugin *> m_backgroundPlugins;
 
     Q_DISABLE_COPY_MOVE(PluginLoader)
 };

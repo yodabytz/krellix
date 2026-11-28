@@ -5,6 +5,7 @@
 #include "krellix/SettingsDialog.h"
 #include <QMoveEvent>
 #include "remote/RemoteSource.h"
+#include "sdk/KrellixBackgroundPlugin.h"
 #include "monitors/BatteryMonitor.h"
 #include "monitors/ClockMonitor.h"
 #include "monitors/CpuMonitor.h"
@@ -42,6 +43,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWindow>
+#include <utility>
 
 #ifndef KRELLIX_VERSION
 #  define KRELLIX_VERSION "0.0.0"
@@ -244,10 +246,26 @@ MainWindow::MainWindow(Theme *theme,
         connect(sc, &QShortcut::activated,
                 this, &MainWindow::cycleThemeBackward);
     }
+
+    for (auto *plugin : m_pluginLoader->backgroundPlugins()) {
+        auto *service = plugin->createService({[] { return Theme::availableThemes(); },
+                       [this] { return m_theme->name(); },
+                       [this](const QString &name) {
+                           for (auto *dialog : findChildren<SettingsDialog *>()) {
+                               if (dialog->isVisible()) return false;
+                           }
+                           if (!m_theme->tryLoad(name)) return false;
+                           // Rotation is temporary; preserve the user's manual startup choice.
+                           applySettingsOverridesToTheme();
+                           return true;
+                       }}, this);
+        if (service) m_backgroundServices.append({plugin->pluginName(), service});
+    }
 }
 
 MainWindow::~MainWindow()
 {
+    for (const auto &service : std::as_const(m_backgroundServices)) delete service.second;
 #ifdef Q_OS_WIN
     disconnect(qApp, nullptr, this, nullptr);
     disconnect(m_theme, nullptr, this, nullptr);
@@ -1203,6 +1221,8 @@ void MainWindow::showSettings()
 {
     auto *dlg = new SettingsDialog(m_theme, m_krellmailOAuth, this);
     dlg->setAttribute(Qt::WA_DeleteOnClose);
+    for (const auto &service : std::as_const(m_backgroundServices))
+        dlg->addPluginSettingsPage(service.first, service.second->createSettingsPage(dlg));
 
     connect(dlg, &SettingsDialog::themeNameChanged, this,
             [this](const QString &name) {

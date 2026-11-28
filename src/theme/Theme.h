@@ -125,6 +125,8 @@ public:
     // Load by bare theme name (no slashes). Returns true on success.
     // On failure the built-in defaults remain active.
     bool load(const QString &name);
+    // Unlike load(), a failed automatic switch leaves the current theme intact.
+    bool tryLoad(const QString &name);
 
     QColor color(const QString &key, const QColor &fallback = QColor()) const;
     QFont  font (const QString &key, const QFont  &fallback = QFont())  const;
@@ -218,7 +220,8 @@ private slots:
 
 private:
     void loadDefaults();
-    bool parseJsonFile(const QString &path);
+    bool loadInternal(const QString &name, bool fallbackToDefaults);
+    bool parseJsonFile(const QString &path, bool resetOnSuccess = false);
     void loadAnimation();
     QPixmap surfaceImage(const QString &relativePath) const;
     QPixmap surfaceImage(const QString &relativePath, bool cache) const;

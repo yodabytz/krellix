@@ -156,12 +156,31 @@ set_target_properties(krellix PROPERTIES
 install(TARGETS krellix RUNTIME DESTINATION bin)
 install(DIRECTORY themes/ DESTINATION share/krellix/themes)
 
+add_library(krelltheme MODULE plugins/krelltheme/KrellthemePlugin.cpp plugins/krelltheme/KrellthemePlugin.h)
+target_include_directories(krelltheme PRIVATE src)
+target_link_libraries(krelltheme PRIVATE Qt6::Widgets)
+set_target_properties(krelltheme PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins")
+if(WIN32)
+    set_target_properties(krelltheme PROPERTIES PREFIX "")
+endif()
+install(TARGETS krelltheme LIBRARY DESTINATION lib/krellix/plugins RUNTIME DESTINATION lib/krellix/plugins)
+
 option(KRELLIX_BUILD_EXAMPLES "Build plugin SDK examples" OFF)
 if(KRELLIX_BUILD_EXAMPLES)
     add_subdirectory(examples/krellhello)
 endif()
 
 include(CTest)
+if(BUILD_TESTING)
+    qt_add_executable(krelltheme-test tests/krelltheme.cpp src/theme/Theme.cpp)
+    target_include_directories(krelltheme-test PRIVATE src)
+    target_link_libraries(krelltheme-test PRIVATE Qt6::Widgets)
+    add_dependencies(krelltheme-test krelltheme)
+    add_test(NAME krelltheme COMMAND krelltheme-test "$<TARGET_FILE:krelltheme>")
+    set_tests_properties(krelltheme PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 15)
+endif()
 if(BUILD_TESTING)
     qt_add_executable(theme-animation tests/theme-animation.cpp src/theme/Theme.cpp src/widgets/Krell.cpp)
     target_include_directories(theme-animation PRIVATE src)
