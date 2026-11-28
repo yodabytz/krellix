@@ -1,5 +1,6 @@
 #include "plugins/krellweather/KrellweatherPlugin.h"
 #include "theme/Theme.h"
+#include "widgets/Decal.h"
 
 #include <QApplication>
 #include <QDir>
@@ -35,6 +36,8 @@ public:
                 qFatal("Cannot write fixture artwork");
         };
         writeTheme(QStringLiteral("weather-fixture-base"), QByteArrayLiteral("{}"));
+        writeTheme(QStringLiteral("weather-fixture-title"), QByteArrayLiteral(
+            R"({"metrics":{"panel_bg_krellweather_title_height":22}})"));
         writeTheme(QStringLiteral("weather-fixture-art"), QByteArrayLiteral(R"({"images":{
             "panel_icon_krellweather_clear":"sun.png",
             "panel_icon_krellweather_clear_night":"moon.png",
@@ -111,6 +114,22 @@ public:
         if (icon->grab().toImage() != stockDay) qFatal("A theme reload retained stale artwork");
         if (QRect(icon->mapTo(panel.get(), QPoint()), icon->size()) != originalSlot || panel->size() != panelSize)
             qFatal("Artwork changed the panel's layout");
+
+        auto *title = monitor.m_title.data();
+        if (!title || !title->isHidden()) qFatal("An existing theme gained a Weather title");
+        if (!theme.load(QStringLiteral("weather-fixture-title"))) qFatal("Cannot load title theme");
+        panel->adjustSize();
+        QApplication::processEvents();
+        if (!title->isVisible() || title->height() < 22 || title->accessibleName() != QLatin1String("Weather")
+            || !monitor.m_location->isVisible() || monitor.m_location->text() != QLatin1String("KSEA"))
+            qFatal("Native Weather heading or station label is incorrect");
+        monitor.setMessage(QStringLiteral("Weather"), QStringLiteral("No station"));
+        if (!monitor.m_location->isHidden()) qFatal("The fallback Weather label duplicated the heading");
+        if (!theme.load(QStringLiteral("weather-fixture-base"))) qFatal("Cannot restore the title-free theme");
+        panel->adjustSize();
+        QApplication::processEvents();
+        if (!title->isHidden() || !monitor.m_location->isVisible() || panel->size() != panelSize)
+            qFatal("Weather layout did not restore on theme switch");
 
         QSettings().remove(key);
         monitor.shutdown();

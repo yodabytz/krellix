@@ -11,6 +11,7 @@
 #include <QJsonObject>
 #endif
 
+class Decal;
 class QLabel;
 class QNetworkReply;
 class QJsonObject;
@@ -31,8 +32,9 @@ public:
     void tick() override;
     void shutdown() override;
 
-#ifdef Q_OS_WIN
 private slots:
+    void updateTitle();
+#ifdef Q_OS_WIN
     void updateTheme();
 #endif
 
@@ -45,6 +47,7 @@ private:
     void renderWeather(const QJsonObject &obj);
     void setMessage(const QString &line1, const QString &line2);
 
+    QPointer<Decal> m_title;
     QPointer<QLabel> m_location;
     QPointer<QWidget> m_icon;
     QPointer<QLabel> m_primary;

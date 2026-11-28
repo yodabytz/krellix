@@ -38,6 +38,14 @@ unreadable, the corresponding themed vector is used. The image is centered
 and scaled proportionally in the same slot. Color and Monochrome always
 use vectors. GIF animation is not supported for weather icons.
 
+## Optional panel title
+
+A theme can set `metrics.panel_bg_krellweather_title_height` to a positive
+minimum height in logical pixels. KrellWeather then draws a centered
+**Weather** heading using the ordinary `panel_title` font and
+`text_secondary` text style. A missing or zero value keeps the original
+title-free layout. The heading updates when the theme changes.
+
 ## Renderer
 
 The renderer uses Qt paths and transparent, device-pixel-aware cached images.

@@ -2,6 +2,7 @@
 #include "WeatherIcons.h"
 
 #include "theme/Theme.h"
+#include "widgets/Decal.h"
 #include "widgets/Panel.h"
 
 #ifdef Q_OS_WIN
@@ -253,6 +254,7 @@ QString cssColor(const QColor &color)
 KrellweatherMonitor::KrellweatherMonitor(Theme *theme, QObject *parent)
     : MonitorBase(theme, parent)
 {
+    connect(theme, SIGNAL(themeChanged()), this, SLOT(updateTitle()));
 }
 
 KrellweatherMonitor::~KrellweatherMonitor()
@@ -285,6 +287,11 @@ QWidget *KrellweatherMonitor::createWidget(QWidget *parent)
 {
     auto *panel = new Panel(theme(), parent);
     panel->setSurfaceKey(QStringLiteral("panel_bg_krellweather"));
+    m_title = panel->addDecal(QStringLiteral("panel_title"), QStringLiteral("text_secondary"));
+    m_title->setObjectName(QStringLiteral("krellweatherTitle"));
+    m_title->setAlignment(Qt::AlignHCenter);
+    m_title->setText(tr("Weather"));
+    m_title->setAccessibleName(tr("Weather"));
 #ifdef Q_OS_WIN
     panel->setAccessibleName(QStringLiteral("KrellWeather"));
 #endif
@@ -332,6 +339,7 @@ QWidget *KrellweatherMonitor::createWidget(QWidget *parent)
     layout->addLayout(tempRow);
     layout->addWidget(m_detail);
     panel->addWidget(body);
+    updateTitle();
 
     fetch();
     return panel;
@@ -350,10 +358,21 @@ void KrellweatherMonitor::shutdown()
 {
     m_tearingDown = true;
     cancelPendingReply();
+    m_title = nullptr;
     m_location = nullptr;
     m_icon = nullptr;
     m_primary = nullptr;
     m_detail = nullptr;
+}
+
+void KrellweatherMonitor::updateTitle()
+{
+    if (!m_title) return;
+    const int height = qBound(0, theme()->metric(QStringLiteral("panel_bg_krellweather_title_height"), 0), 96);
+    m_title->setMinimumHeight(height);
+    m_title->setVisible(height > 0);
+    if (auto *location = m_location.data())
+        location->setVisible(height == 0 || location->text() != QLatin1String("Weather"));
 }
 
 void KrellweatherMonitor::fetch()
@@ -571,6 +590,7 @@ void KrellweatherMonitor::renderWeather(const QJsonObject &obj)
         icon->setCondition(KrellWeather::classifyObservation(obj));
     if (m_primary) m_primary->setText(temp);
     if (m_detail) m_detail->setText(detail);
+    updateTitle();
 }
 
 void KrellweatherMonitor::setMessage(const QString &line1, const QString &line2)
@@ -580,6 +600,7 @@ void KrellweatherMonitor::setMessage(const QString &line1, const QString &line2)
         icon->setCondition({});
     if (m_primary) m_primary->setText(QStringLiteral("--"));
     if (m_detail) m_detail->setText(line2);
+    updateTitle();
 }
 
 QString KrellweatherPlugin::pluginId() const
