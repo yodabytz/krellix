@@ -57,6 +57,14 @@ bool stretchBottomFrame(const Theme *theme)
         == QStringLiteral("stretch");
 }
 
+QRect fitFullFrame(const QRect &slot, const QPixmap &image, bool header)
+{
+    const QSize size = image.size().scaled(slot.size(), Qt::KeepAspectRatio);
+    return QRect(slot.x() + (slot.width() - size.width()) / 2,
+                 header ? slot.bottom() + 1 - size.height() : slot.y(),
+                 size.width(), size.height());
+}
+
 QStringList defaultMonitorOrder()
 {
     return {
@@ -939,7 +947,7 @@ bool MainWindow::event(QEvent *e)
 
 void MainWindow::paintEvent(QPaintEvent *)
 {
-    // Tile the frame strips unless the theme opts into one scaled footer.
+    // Tile frame strips unless the theme opts into fitted artwork.
     QPainter p(this);
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
@@ -1034,7 +1042,11 @@ void MainWindow::paintEvent(QPaintEvent *)
             p.save();
             p.setClipRegion(backingRegion, Qt::IntersectClip);
         }
-        drawFrameTiles(QRect(0, 0, width(), topH), topPix);
+        const QRect header(0, 0, width(), topH);
+        if (m_theme->imageMode(QStringLiteral("frame_top")) == QStringLiteral("fit-full"))
+            p.drawPixmap(fitFullFrame(header, topPix, true), topPix);
+        else
+            drawFrameTiles(header, topPix);
         if (topCapH) p.restore();
     }
     const auto animate = [this](QPixmap &staticImage, const QString &target, const QRect &rect) {
@@ -1043,15 +1055,17 @@ void MainWindow::paintEvent(QPaintEvent *)
     };
     const bool scaledFooter = stretchBottomFrame(m_theme);
     if (!bottomPix.isNull() && bottomH > 0) {
-        const QRect footer = scaledFooter
+        const bool fittedFooter = m_theme->imageMode(QStringLiteral("frame_bottom")) == QStringLiteral("fit-full");
+        QRect footer = scaledFooter
             ? QRect(leftW, height() - bottomH, width() - leftW - rightW, bottomH)
             : QRect(0, height() - bottomH, width(), bottomH);
+        if (fittedFooter) footer = fitFullFrame(footer, bottomPix, false);
         animate(bottomPix, QStringLiteral("images.frame_bottom"), footer);
         if (bottomCapH) {
             p.save();
             p.setClipRegion(backingRegion, Qt::IntersectClip);
         }
-        if (scaledFooter)
+        if (scaledFooter || fittedFooter)
             p.drawPixmap(footer, bottomPix);
         else
             drawFrameTiles(footer, bottomPix);

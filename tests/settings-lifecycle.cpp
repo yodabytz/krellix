@@ -490,6 +490,76 @@ static void verifyWidthOnlyResize()
     qInfo("PASS: changing only width preserves the header, footer, chart, and window heights after reload and restart");
 }
 
+static void verifyFittedFrameArtwork()
+{
+    QTemporaryDir fixture;
+    const auto previous = QDir::currentPath();
+    const auto dir = fixture.path() + QStringLiteral("/themes/fit-frame-test/");
+    if (!fixture.isValid() || !QDir().mkpath(dir) || !QDir::setCurrent(fixture.path()))
+        qFatal("Could not isolate the fitted frame test");
+    QImage art(240, 80, QImage::Format_ARGB32);
+    art.fill(Qt::red);
+    for (int y = 0; y < art.height(); ++y)
+        for (int x = 120; x < art.width(); ++x)
+            art.setPixelColor(x, y, Qt::blue);
+    if (!art.save(dir + QStringLiteral("frame.png"))) qFatal("Could not write fitted frame art");
+    const QByteArray manifest = R"({"colors":{"panel_bg":"#00000000"},"images":{
+        "frame_top":{"image":"frame.png","mode":"fit-full"},
+        "frame_bottom":{"image":"frame.png","mode":"fit-full"}
+    }})";
+    QFile file(dir + QStringLiteral("theme.json"));
+    if (!file.open(QIODevice::WriteOnly) || file.write(manifest) != manifest.size())
+        qFatal("Could not write fitted frame theme");
+    file.close();
+
+    QSettings settings;
+    const auto widthKey = QStringLiteral("appearance/panel_width");
+    const auto referenceKey = QStringLiteral("appearance/frame_reference_width");
+    const auto savedWidth = settings.value(widthKey);
+    const auto savedReference = settings.value(referenceKey);
+    settings.setValue(widthKey, 120);
+    {
+        Theme theme;
+        if (!theme.load(QStringLiteral("fit-frame-test"))) qFatal("Could not load fitted frame theme");
+        MainWindow window(&theme, {QStringLiteral("clock")});
+        window.show();
+        QApplication::processEvents();
+        const int originalHeight = window.height();
+        if (!QMetaObject::invokeMethod(&window, "showSettings", Qt::DirectConnection))
+            qFatal("Could not open fitted frame Settings");
+        auto *widthControl = window.findChild<QSpinBox *>(QStringLiteral("panel-width"));
+        if (!widthControl) qFatal("Could not find the width control");
+        for (int width : {120, 180, 240, 320, 120}) {
+            widthControl->setValue(width);
+            QApplication::processEvents();
+            const auto margins = window.layout()->contentsMargins();
+            const auto image = window.grab().toImage();
+            const auto pixel = [&](int x, int y) {
+                return image.pixelColor(qRound(x * image.devicePixelRatio()), qRound(y * image.devicePixelRatio()));
+            };
+            const int footerTop = originalHeight - margins.bottom();
+            const int left = qMax(0, (width - art.width()) / 2);
+            if (window.width() != width || window.height() != originalHeight
+                || margins.top() != 80 || margins.bottom() != 80
+                || pixel(left + 3, 75) != QColor(Qt::red)
+                || pixel(width - left - 4, 75) != QColor(Qt::blue)
+                || pixel(left + 3, footerTop + 4) != QColor(Qt::red)
+                || pixel(width - left - 4, footerTop + 4) != QColor(Qt::blue))
+                qFatal("Fitted artwork was clipped, tiled, off-center, or resized the window at %d", width);
+            if (width < 240 && (pixel(width / 2, 5).alpha() || pixel(width / 2, originalHeight - 6).alpha()))
+                qFatal("Fitted art was distorted or outer backing filled at narrow width");
+            if (width > 240 && (pixel(0, 75).alpha() || pixel(width - 1, footerTop + 4).alpha()))
+                qFatal("Fitted art was stretched instead of centered at wide width");
+        }
+    }
+    if (savedWidth.isValid()) settings.setValue(widthKey, savedWidth);
+    else settings.remove(widthKey);
+    if (savedReference.isValid()) settings.setValue(referenceKey, savedReference);
+    else settings.remove(referenceKey);
+    if (!QDir::setCurrent(previous)) qFatal("Could not restore the working directory");
+    qInfo("PASS: proportional full-width frame artwork and unchanged height through width changes");
+}
+
 static void verifyLiveCpuModes()
 {
     const auto modeKey = QStringLiteral("monitors/cpu/mode");
@@ -997,6 +1067,7 @@ static void exercise()
         verifyMailAnimationSetting(existing->theme());
         verifyFooterFrame();
         verifyWidthOnlyResize();
+        verifyFittedFrameArtwork();
         verifyLiveCpuModes();
         verifyLiveDiskModes();
         verifySettingsPalette();

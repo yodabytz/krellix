@@ -592,6 +592,9 @@ QString Theme::imageMode(const QString &key, const QString &fallback) const
     if (mode.isEmpty()) return fallback;
     if (mode == QStringLiteral("stretch") || mode == QStringLiteral("tile"))
         return mode;
+    if (mode == QStringLiteral("fit-full")
+        && (key == QStringLiteral("frame_top") || key == QStringLiteral("frame_bottom")))
+        return mode;
     return fallback;
 }
 

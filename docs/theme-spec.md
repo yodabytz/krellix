@@ -195,12 +195,20 @@ Recognized keys:
 | `krell_track`  | Tiled across the Krell strip as the unfilled track; falls back |
 | `krell`        | Indicator sprite. With `frames > 1` the image is treated as a horizontal strip of N equal-width frames; the frame painted is `frame = value * frames` |
 | `panel_icon_*` | Optional icon beside a panel title, e.g. `panel_icon_cpu` for `panel_bg_cpu` |
+| `frame_top` | Top frame strip. Use `{"image":"assets/header.png","mode":"fit-full"}` for centered, proportional art across the whole window. |
 | `frame_bottom` | Bottom frame strip; use `{"image":"assets/footer.png","mode":"stretch"}` for a single footer between the side frames with a height based on the profile's reference width |
 | `window_bg` | Optional chassis backing. Scales across the existing window width and tiles vertically behind the monitor stack, between the header and footer. It adds no margins and is layered below the frame strips, panels and shared Host/Clock casing. Omit it for the existing solid backing. |
 | `window_bg_cap_top`, `window_bg_cap_bottom` | Optional transparent end caps for the existing side strips. The left and right bands of each PNG must match the frame strip widths in source pixels. Only those bands are painted: rounded alpha replaces the corresponding rail ends without resizing the window or the header/footer. A missing cap leaves that end unchanged. |
 
 Image-themed widgets gracefully fall back to color-only rendering for any
 key that isn't supplied — so a theme can mix images and colors freely.
+
+`fit-full` works on both `frame_top` and `frame_bottom`. Each fits within
+the full window width and its image's original height, centering horizontally
+and aligning to the monitor stack. Resizing does not crop, tile, or distort
+the artwork, or change its reserved height. With transparent backing the
+unused space outside the artwork remains transparent. Other frame modes
+are unchanged.
 
 KrellWeather also accepts [per-condition artwork](../plugins/krellweather/README.md#theme-artwork)
 in Theme mode, such as `panel_icon_krellweather_clear` and
