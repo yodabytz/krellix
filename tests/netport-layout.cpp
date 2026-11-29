@@ -36,7 +36,6 @@ int main(int argc, char **argv)
 {
     QTemporaryDir config;
     if (!config.isValid()) qFatal("Temporary config unavailable");
-    qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("netport-layout-test"));
     QCoreApplication::setApplicationName(QStringLiteral("netport-layout-test"));
@@ -84,7 +83,10 @@ int main(int argc, char **argv)
     if (watchRows.first()->parentWidget()->layout()->spacing() != 3)
         qFatal("Dedicated row spacing did not update live");
 #endif
-    const QString themeDir = config.path() + QStringLiteral("/krellix/themes/layout-test");
+    // Theme::searchPaths() always checks ./themes, unlike XDG_CONFIG_HOME.
+    const QString originalDir = QDir::currentPath();
+    if (!QDir::setCurrent(config.path())) qFatal("Cannot enter temporary fixture directory");
+    const QString themeDir = config.filePath(QStringLiteral("themes/layout-test"));
     QDir().mkpath(themeDir);
     QFile json(themeDir + QStringLiteral("/theme.json"));
     if (!json.open(QIODevice::WriteOnly)) qFatal("Cannot create theme fixture");
@@ -97,6 +99,7 @@ int main(int argc, char **argv)
     }).toJson());
     json.close();
     if (!theme.load(QStringLiteral("layout-test"))) qFatal("Theme fixture did not load");
+    if (!QDir::setCurrent(originalDir)) qFatal("Cannot restore original directory");
     panel->resize(180, panel->sizeHint().height());
     app.processEvents();
     const auto changedRows = rows(panel.get());
