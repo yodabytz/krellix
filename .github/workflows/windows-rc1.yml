@@ -82,7 +82,7 @@ jobs:
             try {
               Start-Sleep -Seconds 5
               if ($proc.HasExited) { throw "Krellix exited: $($proc.ExitCode)" }
-              $output = Get-Content -LiteralPath $log -Raw
+              $output = [string](Get-Content -LiteralPath $log -Raw)
               if (($output -match '(failed to load|bad IID)') -or ([regex]::Matches($output, 'factory ready').Count -ne $Expected)) {
                 throw "Unexpected startup log: $output"
               }
