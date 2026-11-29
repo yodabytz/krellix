@@ -1,0 +1,70 @@
+name: Publish verified Krellix RC1
+on:
+  push:
+    branches: ['release/v1.0.0-rc1']
+    paths: ['.github/release/rc1.sha256']
+
+permissions:
+  contents: write
+
+jobs:
+  prerelease:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Verify and mirror the signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          base=https://repo.cerberix.org/testing/krellix/1.0.0-rc1
+          manifest_hash=$(<.github/release/rc1.sha256)
+          [[ "$manifest_hash" =~ ^[a-f0-9]{64}$ ]]
+          work=$(mktemp -d)
+          cd "$work"
+          export GNUPGHOME="$work/gpg"
+          install -d -m 700 "$GNUPGHOME"
+          curl -fsS --proto '=https' https://cerberix.org/gpg.asc -o key.asc
+          fingerprint=$(gpg --batch --show-keys --with-colons key.asc | awk -F: '$1=="fpr" && !seen++ {print $10}')
+          [[ "$fingerprint" == 49840314FFF3DFE2D6E75439577040DEDD8E521E ]]
+          gpg --batch --import key.asc
+          curl -fsS --proto '=https' "$base/SHA256SUMS" -o SHA256SUMS
+          curl -fsS --proto '=https' "$base/SHA256SUMS.sig" -o SHA256SUMS.sig
+          printf '%s  SHA256SUMS\n' "$manifest_hash" | sha256sum --strict -c -
+          gpg --batch --verify SHA256SUMS.sig SHA256SUMS
+          assets=(SHA256SUMS SHA256SUMS.sig)
+          while read -r checksum rel; do
+            [[ "$checksum" =~ ^[a-f0-9]{64}$ && "$rel" =~ ^(arch|apt|rpm|macos|windows|source)/[A-Za-z0-9._~/+-]+$ ]]
+            [[ "$rel" != *../* && "$rel" != */. && "$rel" != */.. ]]
+            case "$rel" in
+              *.dmg|*.tar.gz|*.zip|*.deb|*.rpm|*.pkg.tar.zst)
+                mkdir -p "${rel%/*}"
+                curl -fsS --retry 2 --proto '=https' "$base/$rel" -o "$rel"
+                printf '%s  %s\n' "$checksum" "$rel" | sha256sum --strict -c -
+                curl -fsS --proto '=https' "$base/$rel.sig" -o "$rel.sig"
+                gpg --batch --verify "$rel.sig" "$rel"
+                assets+=("$rel" "$rel.sig")
+                ;;
+              *) exit 1 ;;
+            esac
+          done < SHA256SUMS
+          (( ${#assets[@]} > 2 ))
+          cat > release-notes.md <<'NOTES'
+          **Krellix 1.0 Release Candidate 1** is an opt-in test release. The current stable packages and repositories are unchanged.
+
+          Krellix brings local and remote machines into one compact, themeable monitor. The desktop includes its built-in monitors; optional plugins are separate downloads.
+
+          - Linux: pacman (x86-64), Ubuntu 24.04 (amd64), and Fedora 43 (x86-64).
+          - macOS: Intel on Monterey or later; native Apple silicon preview on Sequoia or later. The app is not Apple-notarized.
+          - Windows: x64 portable preview, with matching standalone KrellTop, KrellMail, and KrellWeather downloads when available.
+
+          Keep your current copy if you depend on it. Before testing, back up your settings. Try switching themes and monitor modes live, and verify that your local and remote profiles stay independent after a reconnect. The existing daemon does not need to be replaced.
+
+          [Announcement and opt-in repositories](https://cerberix.org/blog/2026-11-29-krellix-1-0-rc1/) | [Report a bug](https://github.com/yodabytz/krellix/issues)
+          NOTES
+          gh release create v1.0.0-rc1 --verify-tag --draft --prerelease --title 'Krellix 1.0 RC1' --notes-file release-notes.md "${assets[@]}"
+          gh release edit v1.0.0-rc1 --draft=false --latest=false
