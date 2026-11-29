@@ -41,7 +41,9 @@ clean_env=(
     QT_QPA_PLATFORM=offscreen QT_LOGGING_RULES=krellix.plugin.info=true
 )
 cd "$work"
-"${clean_env[@]}" "$host" --version
+version=$("${clean_env[@]}" "$host" --version)
+printf '%s\n' "$version"
+if [[ -n "${KRELLIX_EXPECTED_VERSION:-}" ]]; then [[ "$version" == "Krellix $KRELLIX_EXPECTED_VERSION" ]]; fi
 [[ ! -e "$app/Contents/PlugIns/krellix" && ! -e "$app/Contents/Resources/plugins" && ! -e "$app/Contents/Helpers" ]]
 launch() {
     local expected=$1 count=0 n

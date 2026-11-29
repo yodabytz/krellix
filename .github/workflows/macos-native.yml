@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/macos-apple-silicon, feature/unbundle-plugins]
+    tags: ['v1.0.0-rc1']
 
 permissions:
   contents: read
@@ -26,7 +27,7 @@ jobs:
           KRELLIX_BUILD_JOBS: 3
         run: |
           export KRELLIX_QT_PREFIX="$(brew --prefix qtbase)"
-          export KRELLIX_MACOS_RELEASE="0.1.2-$(date -u +%Y%m%d).${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          export KRELLIX_MACOS_RELEASE=1.0.0-rc1
           bash packaging/build-macos.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

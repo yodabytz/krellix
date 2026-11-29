@@ -1,0 +1,93 @@
+name: Krellix 1.0 RC1 for Windows
+on:
+  push:
+    tags: ['v1.0.0-rc1']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Verify portable runtime baseline
+        shell: pwsh
+        run: |
+          $archive = "$env:RUNNER_TEMP/portable.zip"
+          Invoke-WebRequest 'https://repo.cerberix.org/windows/krellix-0.1.2-windows-preview.19-core-x86_64.zip' -OutFile $archive
+          $expected = 'bce819f332018f039e03c9875ce2ba8c7af696b3a82701ae2f754075992bc5a5'
+          if ((Get-FileHash -LiteralPath $archive).Hash -ne $expected) { throw 'Unexpected Windows runtime archive.' }
+          Expand-Archive -LiteralPath $archive -DestinationPath "$env:RUNNER_TEMP/portable"
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-qt6-base
+      - name: Build the RC and matching plugins
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          export QT_FORCE_STDERR_LOGGING=1
+          portable=$(cygpath -u "$RUNNER_TEMP")/portable/Krellix
+          [[ "$(pacman -Q mingw-w64-ucrt-x86_64-qt6-base)" == 'mingw-w64-ucrt-x86_64-qt6-base 6.12.0-'* ]]
+          [[ "$(g++ -dumpfullversion)" == 16.2.0 ]]
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
+            "-DKRELLIX_SENSOR_DIR=$(cygpath -m "$portable/sensors")"
+          cmake --build build --target krellix krelltop krellmail krellweather settings-lifecycle windows-core windows-sensors remote-reconnect chart-panel-layout theme-animation -j 4
+          ctest --test-dir build -R '^(settings-lifecycle|windows-(core|sensors|remote-isolation)|remote-reconnect|chart-panel-layout-(1|1\.5|2)|theme-animation)$' --output-on-failure
+      - name: Test the extracted RC and standalone plugins
+        shell: pwsh
+        run: |
+          $out = "$env:RUNNER_TEMP/release"
+          $hostDir = "$env:RUNNER_TEMP/portable/Krellix"
+          New-Item -ItemType Directory -Path $out | Out-Null
+          Copy-Item 'build/sensors-candidate/krellix.exe' "$hostDir/krellix.exe" -Force
+          Copy-Item 'packaging/windows/README.md' "$hostDir/README-Windows.md" -Force
+          $zip = "$out/krellix-1.0.0-rc1-windows-x86_64.zip"
+          Compress-Archive -LiteralPath $hostDir -DestinationPath $zip
+          $test = "$env:RUNNER_TEMP/candidate-test"
+          Expand-Archive -LiteralPath $zip -DestinationPath $test
+          $core = "$test/Krellix"
+          $env:QT_FORCE_STDERR_LOGGING = '1'
+          $env:QT_LOGGING_RULES = 'krellix.plugin.info=true'
+          $env:QT_QPA_PLATFORM = 'windows'
+          $version = Start-Process "$core/krellix.exe" -ArgumentList '--version' -Wait -PassThru -RedirectStandardOutput "$test/version.log"
+          if ($version.ExitCode -ne 0 -or (Get-Content "$test/version.log" -Raw).Trim() -ne 'Krellix 1.0.0-rc1') { throw 'Incorrect executable version.' }
+          function Test-Launch([int]$Expected) {
+            $log = "$test/startup-$Expected.log"
+            $proc = Start-Process "$core/krellix.exe" -WorkingDirectory $core -PassThru -RedirectStandardError $log `
+              -ArgumentList '--instance', 'rc-package-check', '--monitors', 'host,cpu,mem,proc'
+            try {
+              Start-Sleep -Seconds 5
+              if ($proc.HasExited) { throw "Krellix exited: $($proc.ExitCode)" }
+              $output = Get-Content -LiteralPath $log -Raw
+              if (($output -match '(failed to load|bad IID)') -or ([regex]::Matches($output, 'factory ready').Count -ne $Expected)) {
+                throw "Unexpected startup log: $output"
+              }
+              Write-Output "Extracted package launched with $Expected independently installed plugins."
+            } finally {
+              if (!$proc.HasExited) { Stop-Process -Id $proc.Id; $proc.WaitForExit() }
+            }
+          }
+          Test-Launch 0
+          $userPlugins = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'krellix/plugins'
+          foreach ($plugin in @('krelltop','krellmail','krellweather')) {
+            $dll = "build/plugins/$plugin.dll"
+            $addon = "$out/krellix-$plugin-1.0.0-rc1-windows-x86_64.zip"
+            Compress-Archive -LiteralPath $dll -DestinationPath $addon
+            Expand-Archive -LiteralPath $addon -DestinationPath $userPlugins
+          }
+          Test-Launch 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: krellix-windows-rc1
+          path: ${{ runner.temp }}/release/*.zip
+          if-no-files-found: error

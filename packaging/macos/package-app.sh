@@ -4,7 +4,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 build=${KRELLIX_BUILD_DIR:?Set KRELLIX_BUILD_DIR to the tested native Mac build}
 qt=${KRELLIX_QT_PREFIX:?Set KRELLIX_QT_PREFIX to the Qt used for that build}
 out=${KRELLIX_OUT_DIR:-"$root/dist/packages/macos"}
-release=${KRELLIX_MACOS_RELEASE:-0.1.2-20261024.1}
+release=${KRELLIX_MACOS_RELEASE:-1.0.0-rc1}
 arch=${KRELLIX_MACOS_ARCH:-$(uname -m)}
 case "$arch" in
     x86_64) minimum=${MACOSX_DEPLOYMENT_TARGET:-12.0} ;;
@@ -12,12 +12,14 @@ case "$arch" in
     *) echo "Unsupported macOS architecture: $arch" >&2; exit 1 ;;
 esac
 [[ "$arch" == "$(uname -m)" ]] || { echo "Use a native $arch macOS runner." >&2; exit 1; }
-[[ "$release" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-([0-9]+(\.[0-9]+){0,2})$ && "$minimum" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || {
-    echo 'Expected a release like 0.1.2-20261130.1 and a numeric macOS deployment target.' >&2
+[[ "$release" =~ ^[0-9]+\.[0-9]+\.[0-9]+-(rc[0-9]+|[0-9]+(\.[0-9]+){0,2})$ && "$minimum" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || {
+    echo 'Expected a release like 1.0.0-rc1 and a numeric macOS deployment target.' >&2
     exit 1
 }
 version=${release%%-*}
-build_version=${release#*-}
+build_version=${KRELLIX_MACOS_BUILD_NUMBER:-${release#*-}}
+if [[ "$build_version" =~ ^rc([0-9]+)$ ]]; then build_version="1.0.${BASH_REMATCH[1]}"; fi
+[[ "$build_version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]
 name="krellix-$release-Darwin-$arch-selfcontained"
 for ext in dmg tar.gz sha256; do
     [[ ! -e "$out/$name.$ext" ]] || { echo "Refusing to overwrite $out/$name.$ext" >&2; exit 1; }
@@ -105,6 +107,8 @@ printf '\nBuild: %s (%s). Requires macOS %s or later.\n' "$release" "$arch" "$mi
 ln -s /Applications "$stage/Applications"
 /usr/bin/hdiutil create -volname "Krellix $release" -srcfolder "$stage" -format UDZO "$out/$name.dmg"
 COPYFILE_DISABLE=1 tar -czf "$out/$name.tar.gz" -C "$stage" Krellix.app 'Krellix All.app' README.txt
-bash "$root/packaging/macos/test-package.sh" "$out/$name.tar.gz" "$arch" "${addons[@]}"
+expected=
+if [[ "$release" =~ -rc[0-9]+$ ]]; then expected="$release"; fi
+KRELLIX_EXPECTED_VERSION="$expected" bash "$root/packaging/macos/test-package.sh" "$out/$name.tar.gz" "$arch" "${addons[@]}"
 (cd "$out" && shasum -a 256 "$name.dmg" "$name.tar.gz" > "$name.sha256")
 printf 'Stage: %s\nOutput: %s\n' "$stage" "$out/$name"
