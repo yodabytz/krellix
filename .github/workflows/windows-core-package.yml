@@ -1,0 +1,63 @@
+name: Core-only Windows package
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/unbundle-plugins]
+    paths:
+      - 'packaging/windows/**'
+      - '.github/workflows/windows-core-package.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Separate KrellTop without changing the shipped executable
+        shell: pwsh
+        run: |
+          $previous = "$env:RUNNER_TEMP\preview19.zip"
+          Invoke-WebRequest 'https://repo.cerberix.org/windows/krellix-0.1.2-windows-preview.19-x86_64.zip' -OutFile $previous
+          ./packaging/windows/split-preview19.ps1 -PreviousZip $previous -Destination "$env:RUNNER_TEMP\release"
+      - name: Test the extracted core package and standalone installer
+        shell: pwsh
+        run: |
+          $release = "$env:RUNNER_TEMP\release"
+          $test = "$env:RUNNER_TEMP\core-test"
+          Expand-Archive -LiteralPath "$release\krellix-0.1.2-windows-preview.19-core-x86_64.zip" -DestinationPath $test
+          Expand-Archive -LiteralPath "$release\krellix-krelltop-0.1.4-windows.2-preview.19-x86_64.zip" -DestinationPath $test
+          $app = "$test\Krellix"
+          if ((Test-Path "$app\extras") -or (Test-Path "$app\plugins") -or
+              (Get-ChildItem -LiteralPath $app -Recurse -Filter 'krelltop.dll')) { throw 'Optional plugin bundled in host.' }
+          $env:QT_FORCE_STDERR_LOGGING = '1'
+          $env:QT_LOGGING_RULES = 'krellix.plugin.info=true'
+          $env:QT_QPA_PLATFORM = 'windows'
+          function Test-Launch([bool]$UseKrellTop) {
+            $log = "$test\stderr-$UseKrellTop.log"
+            $p = Start-Process "$app\krellix.exe" -WorkingDirectory $app -PassThru -RedirectStandardError $log `
+              -ArgumentList '--instance', 'package-check', '--monitors', 'host,cpu,mem,proc'
+            try {
+              Start-Sleep -Seconds 4
+              if ($p.HasExited) { throw "Krellix exited with $($p.ExitCode)." }
+              $output = Get-Content -LiteralPath $log -Raw
+              if ($output -match '(failed to load|bad IID)' -or
+                  ($UseKrellTop -and $output -notmatch 'loaded plugin.*krelltop.*factory ready') -or
+                  (!$UseKrellTop -and $output -match 'factory ready')) { throw "Unexpected startup log: $output" }
+              Write-Output "Portable host launched (standalone KrellTop installed: $UseKrellTop)."
+            } finally {
+              if (!$p.HasExited) { Stop-Process -Id $p.Id; $p.WaitForExit() }
+            }
+          }
+          Test-Launch $false
+          & "$test\krelltop\install-krelltop.ps1" -KrellixDirectory $app
+          Test-Launch $true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: krellix-windows-core
+          path: ${{ runner.temp }}/release/*.zip
+          if-no-files-found: error

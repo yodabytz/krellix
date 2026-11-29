@@ -1,20 +1,21 @@
-# Windows preview with KrellTop
+# Windows preview
 
-Build with MSYS2 UCRT64 Qt 6, GCC, CMake and Ninja. This preview includes
-KrellTop for Windows, but no Windows daemon. Linux/macOS builds are unchanged.
+Build with MSYS2 UCRT64 Qt 6, GCC, CMake and Ninja. The portable app includes
+no optional Krellix plugins or Windows daemon. Get plugin downloads at
+https://cerberix.org/extras/krellix/plugins/.
 
 ## KrellTop
 
-Close Krellix, then run `extras/krelltop/install-krelltop.ps1` in PowerShell
-(no administrator rights required). For a standalone plugin download, pass
+Close Krellix, extract the standalone KrellTop download, then run
+`./install-krelltop.ps1` in PowerShell (no administrator rights required). Pass
 `-KrellixDirectory C:/path/to/Krellix`. The installer verifies the matching
 host and DLL before installing into your per-user plugin directory. Reopen
 Krellix and enable KrellTop in Settings / Plugins for each desired instance.
 Your existing settings are not changed by the installer.
 
 The Windows DLL requires the matching Windows preview. It must not be used
-with the older preview that did not export the plugin API. Keep the bundled
-host and DLL together when upgrading; do not mix Linux/macOS plugin binaries.
+with the older preview that did not export the plugin API. Keep matching
+versions when upgrading; do not mix Linux/macOS plugin binaries.
 
 Local Windows processes are sampled asynchronously once a second; the panel
 refreshes every five seconds. CPU usage follows the Unix convention: 100%
