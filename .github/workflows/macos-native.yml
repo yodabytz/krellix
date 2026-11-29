@@ -1,0 +1,35 @@
+name: Native Apple silicon package
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/macos-apple-silicon]
+
+permissions:
+  contents: read
+
+jobs:
+  arm64:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install native Qt and Ninja
+        run: |
+          test "$(uname -m)" = arm64
+          brew install qtbase ninja
+      - name: Build, test and package
+        env:
+          KRELLIX_MACOS_ARCH: arm64
+          MACOSX_DEPLOYMENT_TARGET: '15.0'
+          KRELLIX_BUILD_JOBS: 3
+        run: |
+          export KRELLIX_QT_PREFIX="$(brew --prefix qtbase)"
+          export KRELLIX_MACOS_RELEASE="0.1.2-$(date -u +%Y%m%d).${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          bash packaging/build-macos.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: krellix-macos-arm64
+          path: dist/packages/macos/
+          if-no-files-found: error

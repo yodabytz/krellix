@@ -23,8 +23,9 @@ on your PATH. If /usr/local/bin is writable and these names do not exist:
 ln -s /Applications/Krellix.app/Contents/MacOS/krellix /usr/local/bin/krellix
 ln -s /Applications/Krellix.app/Contents/Resources/cli/krellix-all /usr/local/bin/krellix-all
 
-This package contains Intel x86_64 binaries. Apple Silicon requires Rosetta
-and has not been tested. Qt/runtime libraries are bundled; no Homebrew needed.
+Choose the x86_64 package for an Intel Mac, or the arm64 package for
+Apple silicon. The arm64 package runs natively, without Rosetta.
+Qt/runtime libraries are bundled; no Homebrew needed.
 Optional external tools/services used by plugins remain separately configured.
 
 Bluetooth is included but disabled by default. Enable it in Settings > Plugins.
