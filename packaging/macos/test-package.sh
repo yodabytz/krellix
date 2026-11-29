@@ -18,7 +18,7 @@ tar -xzf "$archive" -C "$work"
 app="$work/Krellix.app"
 host="$app/Contents/MacOS/krellix"
 [[ "$(uname -m)" == "$arch" ]]
-/usr/bin/lipo -verify_arch "$arch" "$host"
+/usr/bin/lipo "$host" -verify_arch "$arch"
 /usr/bin/codesign --verify --deep --strict "$app"
 /usr/bin/codesign --verify --deep --strict "$work/Krellix All.app"
 mkdir -p "$work/home/.config" "$work/home/.local/share"

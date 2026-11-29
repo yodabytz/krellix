@@ -71,7 +71,7 @@ python3 "$root/packaging/macos/bundle-runtime.py" "$app" "$arch" "$minimum"
 /usr/bin/osacompile -o "$stage/Krellix All.app" -e 'do shell script "/Applications/Krellix.app/Contents/Resources/cli/krellix-all start"'
 /usr/libexec/PlistBuddy -c 'Add :LSUIElement bool true' "$stage/Krellix All.app/Contents/Info.plist"
 /usr/bin/codesign --force --deep --sign "${KRELLIX_SIGN_IDENTITY:--}" "$stage/Krellix All.app"
-/usr/bin/lipo -verify_arch "$arch" "$stage/Krellix All.app/Contents/MacOS/applet"
+/usr/bin/lipo "$stage/Krellix All.app/Contents/MacOS/applet" -verify_arch "$arch"
 cp "$root/packaging/macos/README.txt" "$stage/README.txt"
 printf '\nBuild: %s (%s). Requires macOS %s or later.\n' "$release" "$arch" "$minimum" >> "$stage/README.txt"
 ln -s /Applications "$stage/Applications"

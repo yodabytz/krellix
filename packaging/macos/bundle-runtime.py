@@ -26,7 +26,7 @@ def otool(flag, path):
     return output('/usr/bin/otool', '-arch', arch, flag, str(path))
 
 def verify_arch(path):
-    slices = output('/usr/bin/lipo', '-archs', str(path)).split()
+    slices = output('/usr/bin/lipo', str(path), '-archs').split()
     if arch not in slices:
         raise RuntimeError(f'Missing {arch} slice in {path}: {slices}')
 
