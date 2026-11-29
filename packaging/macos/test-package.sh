@@ -10,7 +10,9 @@ cleanup() {
         kill -TERM "$pid" 2>/dev/null || :
         wait "$pid" 2>/dev/null || :
     fi
-    rm -rf -- "$work"
+    if ! rm -rf -- "$work"; then
+        printf 'Warning: could not remove smoke-test directory %s\n' "$work" >&2
+    fi
 }
 trap cleanup EXIT
 
@@ -24,12 +26,17 @@ host="$app/Contents/MacOS/krellix"
 mkdir -p "$work/home/.config" "$work/home/.local/share"
 mkdir -p "$work/home/.config/krellix"
 printf '%s\n' '[plugins]' 'krellweather\enabled=false' 'krellwire\enabled=false' \
+    'krellpkg\enabled=false' 'krellpkg\systems\brew=false' 'krellhealth\enabled=false' \
+    'krellstack\enabled=false' 'krelltop\enabled=false' 'krellmail\enabled=false' \
+    'krellkam\enabled=false' 'krelldacious\enabled=false' 'krellspectrum\enabled=false' \
+    'krellbluetooth\enabled=false' 'krellmoon\enabled=false' 'krellwifi\enabled=false' \
     'krellstock\quotes_enabled=false' 'krellstock\ticker_enabled=false' \
     > "$work/home/.config/krellix/krellix-package-check.ini"
 clean_env=(
     env -i "HOME=$work/home" "CFFIXED_USER_HOME=$work/home"
     "XDG_CONFIG_HOME=$work/home/.config" "XDG_DATA_HOME=$work/home/.local/share"
     PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=en_US.UTF-8
+    HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1
     QT_QPA_PLATFORM=offscreen QT_LOGGING_RULES=krellix.plugin.info=true
 )
 cd "$work"
