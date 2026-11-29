@@ -42,6 +42,8 @@ int main(int argc, char **argv)
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, scratch.path());
     QSettings().setValue(QStringLiteral("plugins/krellhealth/enabled"), true);
     makeHealthThemes();
+    makeHealthTheme(QStringLiteral("health-test-text"),
+                    R"({"colors":{"text_health_ok":"#00f5f7"}})");
 
     QPluginLoader loader(QString::fromLocal8Bit(argv[1]));
     auto *plugin = qobject_cast<IKrellixPlugin *>(loader.instance());
@@ -76,6 +78,20 @@ int main(int argc, char **argv)
     require(widget->toolTip().contains(QStringLiteral("No active warnings")), "Fixture not healthy");
     const auto fallback = widget->grab().toImage();
     const auto hint = widget->sizeHint();
+    const auto hasHealthyTextColor = [&] {
+        const auto image = widget->grab().toImage().convertToFormat(QImage::Format_ARGB32);
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+            {
+                const auto sample = image.pixelColor(x, y);
+                if (sample.alpha() > 80 && sample.red() < 75
+                    && sample.green() > 160 && sample.blue() > 160)
+                    return true;
+            }
+        return false;
+    };
+    require(theme.load(QStringLiteral("health-test-text")) && hasHealthyTextColor(),
+            "Healthy state did not use the configured OK text color");
     require(theme.load(QStringLiteral("health-test-custom")), "Could not switch to custom theme");
     const auto art = healthArtworkBounds(widget.get());
     require(!art.isEmpty() && qAbs(art.width() - art.height() * 2) <= 2, "Themed heart was absent or distorted");
@@ -91,6 +107,8 @@ int main(int argc, char **argv)
     monitor->tick();
     require(healthArtworkBounds(widget.get()).isEmpty(), "Warning showed the healthy artwork");
     require(widget->toolTip().contains(QStringLiteral("Full detail kept")), "Warning lost detail");
+    require(theme.load(QStringLiteral("health-test-text")) && !hasHealthyTextColor(),
+            "Healthy OK color leaked into the warning state");
     require(theme.load(QStringLiteral("health-test-status")), "Could not load status artwork");
     const auto warningArt = healthArtworkBounds(widget.get());
     require(warningArt.width() > 32 && qAbs(warningArt.width() - warningArt.height() * 2) <= 2,

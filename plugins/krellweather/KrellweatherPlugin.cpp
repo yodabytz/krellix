@@ -556,16 +556,18 @@ void KrellweatherMonitor::applyThemeColors()
     const QColor accent = theme()->textStyle(
         QStringLiteral("text_accent"),
         QStringLiteral("text_primary")).color;
+    const QColor station = theme()->color(QStringLiteral("text_weather_station"));
+    const QColor temperature = theme()->color(QStringLiteral("text_weather_temperature"));
 
     if (m_location) {
         m_location->setStyleSheet(QStringLiteral(
             "font-size: 9px; font-weight: 700; color: %1;")
-            .arg(cssColor(accent.isValid() ? accent : primary)));
+            .arg(cssColor(station.isValid() ? station : (accent.isValid() ? accent : primary))));
     }
     if (m_primary) {
         m_primary->setStyleSheet(QStringLiteral(
             "font-size: 16px; font-weight: 800; color: %1;")
-            .arg(cssColor(primary)));
+            .arg(cssColor(temperature.isValid() ? temperature : primary)));
     }
     if (m_detail) {
         m_detail->setStyleSheet(QStringLiteral(

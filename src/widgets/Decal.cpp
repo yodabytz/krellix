@@ -241,9 +241,10 @@ void Decal::paintEvent(QPaintEvent *)
 
     // v2 text style: color + optional drop shadow. Falls back to a bare
     // color (no shadow) when the theme uses the v1 flat colors block.
-    const Theme::TextStyle ts = m_fontKey == QStringLiteral("time")
-        ? m_theme->textStyle(QStringLiteral("text_clock"), m_colorKey)
-        : m_theme->textStyle(m_colorKey);
+    const auto styleKey = m_fontKey == QStringLiteral("time") ? QStringLiteral("text_clock")
+        : m_fontKey == QStringLiteral("panel_title") ? QStringLiteral("text_panel_title")
+        : m_colorKey;
+    const Theme::TextStyle ts = m_theme->textStyle(styleKey, m_colorKey);
     const QColor fg = ts.color.isValid() ? ts.color : QColor(Qt::white);
 
     const QRect r = rect();

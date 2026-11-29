@@ -59,6 +59,7 @@ colors like `"red"`). Recognized keys:
 | `text_primary`     | Primary text + chart line color          |
 | `text_secondary`   | Secondary/label text                     |
 | `text_clock`      | Optional clock text color; falls back to `text_primary` |
+| `text_panel_title` | Optional title color for panel headings; falls back to the normal label color |
 | `krell_track`      | Krell unfilled track color               |
 | `krell_indicator`  | Krell moving indicator color             |
 | `net_krell_track`  | Optional track color or gradient for Network RX/TX bars |
@@ -214,6 +215,13 @@ KrellWeather also accepts [per-condition artwork](../plugins/krellweather/README
 in Theme mode, such as `panel_icon_krellweather_clear` and
 `panel_icon_krellweather_clear_night`. These are static assets; missing
 keys keep the built-in vector icons.
+
+KrellWeather can override the station and temperature colors independently
+with `text_weather_station` and `text_weather_temperature`. Without these,
+the station uses the normal accent/primary color and the temperature uses
+the primary text color. On the Linux/macOS KrellHealth plugin,
+`colors.text_health_ok` changes only the healthy OK label; warning and
+failure colors are unaffected.
 
 KrellHealth accepts `panel_icon_krellhealth_heart` in `images` to override the
 healthy heart without changing the OK label, other states, or check details.

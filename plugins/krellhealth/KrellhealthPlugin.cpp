@@ -148,7 +148,9 @@ protected:
 
         const Theme::TextStyle ts = m_theme->textStyle(m_colorKey);
         const QColor fg = ts.color.isValid() ? ts.color : QColor(Qt::white);
-        const QColor text = m_theme->color(QStringLiteral("text_primary"), fg);
+        const QColor regularText = m_theme->color(QStringLiteral("text_primary"), fg);
+        const QColor healthyText = m_theme->color(QStringLiteral("text_health_ok"));
+        const QColor text = m_text == QStringLiteral("OK") && healthyText.isValid() ? healthyText : regularText;
 
         QFont textFont = m_theme->font(QStringLiteral("label"));
         QFont iconFont = textFont;

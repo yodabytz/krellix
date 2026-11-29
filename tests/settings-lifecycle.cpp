@@ -682,6 +682,7 @@ static void verifySettingsPalette()
     };
     write(QStringLiteral("transparent-monitor"), {});
     write(QStringLiteral("violet-settings"), R"(,"settings_bg":"#25223a","settings_border":"#635b88")");
+    write(QStringLiteral("title-colors"), R"(,"text_panel_title":"#d912e0","text_secondary":"#ffd933")");
     Theme theme;
     if (!theme.load(QStringLiteral("transparent-monitor"))) qFatal("Could not load transparent fixture");
     SettingsDialog dialog(&theme, nullptr);
@@ -714,6 +715,33 @@ static void verifySettingsPalette()
         || outline != button.pixelColor(0, button.height() / 2)
         || outline != button.pixelColor(button.width() - 1, button.height() / 2))
         qFatal("Close did not paint its outline on all four sides");
+    Panel panel(&theme);
+    panel.setTitle(QStringLiteral("CPU"));
+    auto *title = panel.findChild<Decal *>();
+    auto *body = panel.addDecal(QStringLiteral("label"), QStringLiteral("text_secondary"));
+    body->setText(QStringLiteral("Values"));
+    panel.resize(180, panel.sizeHint().height());
+    panel.show();
+    const auto hasColor = [](QWidget *widget, QColor color) {
+        const auto image = widget->grab().toImage().convertToFormat(QImage::Format_ARGB32);
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+            {
+                const auto sample = image.pixelColor(x, y);
+                if (sample.alpha() > 80 && qAbs(sample.red() - color.red()) <= 38
+                    && qAbs(sample.green() - color.green()) <= 38
+                    && qAbs(sample.blue() - color.blue()) <= 38)
+                    return true;
+            }
+        return false;
+    };
+    if (!theme.load(QStringLiteral("title-colors"))) qFatal("Could not load title colors");
+    QApplication::processEvents();
+    if (!title || !hasColor(title, QColor("#d912e0"))
+        || !hasColor(body, QColor("#ffd933")) || hasColor(body, QColor("#d912e0")))
+        qFatal("Panel title color did not apply independently");
+    if (!theme.load(QStringLiteral("violet-settings")) || hasColor(title, QColor("#d912e0")))
+        qFatal("Title override leaked to a legacy theme");
     if (!QDir::setCurrent(previous.absolutePath())) qFatal("Could not restore working directory");
 }
 

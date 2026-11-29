@@ -38,6 +38,8 @@ public:
         writeTheme(QStringLiteral("weather-fixture-base"), QByteArrayLiteral("{}"));
         writeTheme(QStringLiteral("weather-fixture-title"), QByteArrayLiteral(
             R"({"metrics":{"panel_bg_krellweather_title_height":22}})"));
+        writeTheme(QStringLiteral("weather-fixture-colors"), QByteArrayLiteral(
+            R"({"colors":{"text_weather_station":"#160b03","text_weather_temperature":"#00f5f7"}})"));
         writeTheme(QStringLiteral("weather-fixture-art"), QByteArrayLiteral(R"({"images":{
             "panel_icon_krellweather_clear":"sun.png",
             "panel_icon_krellweather_clear_night":"moon.png",
@@ -114,6 +116,18 @@ public:
         if (icon->grab().toImage() != stockDay) qFatal("A theme reload retained stale artwork");
         if (QRect(icon->mapTo(panel.get(), QPoint()), icon->size()) != originalSlot || panel->size() != panelSize)
             qFatal("Artwork changed the panel's layout");
+
+        const auto station = monitor.m_location->styleSheet();
+        const auto temperature = monitor.m_primary->styleSheet();
+        const auto detail = monitor.m_detail->styleSheet();
+        if (!theme.load(QStringLiteral("weather-fixture-colors"))) qFatal("Cannot load weather colors");
+        if (!monitor.m_location->styleSheet().contains(QStringLiteral("rgba(22, 11, 3, 255)"))
+            || !monitor.m_primary->styleSheet().contains(QStringLiteral("rgba(0, 245, 247, 255)"))
+            || monitor.m_detail->styleSheet() != detail)
+            qFatal("Weather color overrides affected the wrong text");
+        if (!theme.load(QStringLiteral("weather-fixture-base"))
+            || monitor.m_location->styleSheet() != station || monitor.m_primary->styleSheet() != temperature)
+            qFatal("Weather colors did not restore on theme switch");
 
         auto *title = monitor.m_title.data();
         if (!title || !title->isHidden()) qFatal("An existing theme gained a Weather title");
