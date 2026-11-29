@@ -3,6 +3,7 @@ set -euo pipefail
 
 archive=$1
 arch=$2
+shift 2
 work=$(mktemp -d)
 pid=
 cleanup() {
@@ -41,18 +42,45 @@ clean_env=(
 )
 cd "$work"
 "${clean_env[@]}" "$host" --version
-plugin_count=$(find "$app/Contents/PlugIns/krellix" -type f -name '*.so' | wc -l | tr -d ' ')
-"${clean_env[@]}" "$host" --instance package-check --monitors host,cpu,mem,proc > "$work/smoke.log" 2>&1 &
-pid=$!
-for ((n = 0; n < 20; ++n)); do
+[[ ! -e "$app/Contents/PlugIns/krellix" && ! -e "$app/Contents/Resources/plugins" && ! -e "$app/Contents/Helpers" ]]
+launch() {
+    local expected=$1 count=0 n
+    "${clean_env[@]}" "$host" --instance package-check --monitors host,cpu,mem,proc > "$work/smoke.log" 2>&1 &
+    pid=$!
+    for ((n = 0; n < 20; ++n)); do
+        if ! kill -0 "$pid" 2>/dev/null; then cat "$work/smoke.log" >&2; return 1; fi
+        count=$(grep -c 'factory ready' "$work/smoke.log" || :)
+        if [[ "$count" -eq "$expected" ]]; then break; fi
+        sleep 1
+    done
+    sleep 2
     count=$(grep -c 'factory ready' "$work/smoke.log" || :)
-    if ! kill -0 "$pid" 2>/dev/null; then cat "$work/smoke.log" >&2; exit 1; fi
-    if [[ "$count" -eq "$plugin_count" ]]; then break; fi
-    sleep 1
-done
-sleep 2
-if [[ "$plugin_count" -lt 1 || "$count" -ne "$plugin_count" ]] || ! kill -0 "$pid" 2>/dev/null; then
-    cat "$work/smoke.log" >&2
-    exit 1
+    if [[ "$count" -ne "$expected" ]] || ! kill -0 "$pid" 2>/dev/null \
+        || grep -Eq 'krellix\.plugin:.*(failed to load|bad IID|rejecting plugin)' "$work/smoke.log"; then
+        cat "$work/smoke.log" >&2
+        return 1
+    fi
+    kill -TERM "$pid"
+    wait "$pid" 2>/dev/null || :
+    pid=
+}
+launch 0
+printf 'Extracted %s core package launched with no Krellix plugins.\n' "$arch"
+if [[ "$#" -gt 0 ]]; then
+    destination="$work/home/.config/krellix/plugins"
+    mkdir "$destination"
+    for addon in "$@"; do tar -xkzf "$addon" -C "$destination"; done
+    # Optional helpers must run without inheriting a DYLD path from the builder.
+    for helper in "$destination"/krellbt-battery "$destination"/krellspectrum-coreaudio; do
+        [[ -x "$helper" ]]
+        /usr/bin/codesign --verify --strict "$helper"
+        /usr/bin/lipo "$helper" -verify_arch "$arch"
+        if /usr/bin/otool -arch "$arch" -L "$helper" | grep -Eq '^[[:space:]]+(@|/opt/|/usr/local/)'; then
+            printf 'Unexpected external helper dependency: %s\n' "$helper" >&2
+            exit 1
+        fi
+    done
+    launch "$#"
+    /usr/bin/codesign --verify --deep --strict "$app"
+    printf 'The same signed %s app loaded all %s independently installed Krellix plugins.\n' "$arch" "$#"
 fi
-printf 'Extracted %s package launched and loaded all %s bundled Krellix plugins.\n' "$arch" "$plugin_count"

@@ -12,6 +12,9 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVBoxLayout>
+#ifdef Q_OS_MACOS
+#include <dlfcn.h>
+#endif
 #ifdef Q_OS_LINUX
 #include <QtDBus>
 using BluezInterfaces = QMap<QString, QVariantMap>;
@@ -191,7 +194,15 @@ void KrellbluetoothMonitor::readBleBatteries(const Bluetooth::Snapshot &snapshot
     const QDir appDir(QCoreApplication::applicationDirPath());
     QString helper = appDir.filePath(QStringLiteral("../Helpers/krellbt-battery"));
     if (!QFileInfo::exists(helper)) helper = appDir.filePath(QStringLiteral("krellbt-battery"));
-    if (!QFileInfo::exists(helper)) { display(snapshot); return; }
+    if (!QFileInfo(helper).isExecutable()) {
+        static const int moduleAnchor = 0;
+        Dl_info module{};
+        if (dladdr(&moduleAnchor, &module) && module.dli_fname) {
+            helper = QFileInfo(QString::fromUtf8(module.dli_fname)).absoluteDir()
+                .filePath(QStringLiteral("krellbt-battery"));
+        }
+    }
+    if (!QFileInfo(helper).isExecutable()) { display(snapshot); return; }
     auto *process = new QProcess(this);
     m_process = process;
     m_busy = true;

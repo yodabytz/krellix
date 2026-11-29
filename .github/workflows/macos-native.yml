@@ -2,7 +2,7 @@ name: Native Apple silicon package
 on:
   workflow_dispatch:
   push:
-    branches: [feature/macos-apple-silicon]
+    branches: [feature/macos-apple-silicon, feature/unbundle-plugins]
 
 permissions:
   contents: read

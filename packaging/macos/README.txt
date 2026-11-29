@@ -26,9 +26,16 @@ ln -s /Applications/Krellix.app/Contents/Resources/cli/krellix-all /usr/local/bi
 Choose the x86_64 package for an Intel Mac, or the arm64 package for
 Apple silicon. The arm64 package runs natively, without Rosetta.
 Qt/runtime libraries are bundled; no Homebrew needed.
+Krellix does not include optional Krellix plugins. Download the desired
+plugins for your macOS architecture and Krellix build from:
+https://cerberix.org/extras/krellix/plugins/
+With Krellix closed, extract each plugin archive into ~/.config/krellix/plugins/
+(create the directory if needed). Keep the files in each archive together.
+If upgrading from a bundle with included plugins, install the replacements
+before switching to the new app. Existing per-instance settings are retained.
 Optional external tools/services used by plugins remain separately configured.
 
-Bluetooth is included but disabled by default. Enable it in Settings > Plugins.
+After installing KrellBluetooth, enable it in Settings > Plugins.
 It shows compact, theme-colored device names and available battery percentages.
 Allow Bluetooth access if macOS asks, so it can read connected BLE accessories.
 An em dash means the device/OS did not provide a battery level. Classic headset

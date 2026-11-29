@@ -28,7 +28,8 @@ mkdir -p "$app/Contents/"{MacOS,Helpers,Resources/cli,Resources/plugins/krellmoo
 cp "$build/bin/krellbt-battery" "$app/Contents/Helpers/"
 cp "$build/bin/krellspectrum-coreaudio" "$app/Contents/Helpers/"
 cp "$build/bin/krellix" "$app/Contents/MacOS/"
-for plugin in krellkam krelldacious krellweather krellwire krellmail krellmoon krellspectrum krellstock krellhealth krellstack krellpkg krellbluetooth krelltop krelltheme; do
+plugins=(krellkam krelldacious krellweather krellwire krellmail krellmoon krellspectrum krellstock krellhealth krellstack krellpkg krellbluetooth krelltop krelltheme)
+for plugin in "${plugins[@]}"; do
     cp "$build/plugins/lib$plugin.so" "$app/Contents/PlugIns/krellix/"
 done
 cp -R "$root/themes" "$app/Contents/Resources/"
@@ -66,6 +67,33 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 printf '[Paths]\nPlugins = PlugIns\n' > "$app/Contents/Resources/qt.conf"
 python3 "$root/packaging/macos/bundle-runtime.py" "$app" "$arch" "$minimum"
+addons=()
+addon_stage=$(mktemp -d /tmp/krellix-addons.XXXXXX)
+trap 'rm -rf -- "$addon_stage"' EXIT
+for plugin in "${plugins[@]}"; do
+    folder="$addon_stage/$plugin"
+    mkdir "$folder"
+    module="$folder/lib$plugin.so"
+    mv "$app/Contents/PlugIns/krellix/lib$plugin.so" "$module"
+    # Standalone modules resolve Qt from the running app, never from Homebrew.
+    while IFS= read -r dep; do
+        /usr/bin/install_name_tool -change "$dep" "@executable_path/../Frameworks/${dep#@loader_path/../../Frameworks/}" "$module"
+    done < <(/usr/bin/otool -arch "$arch" -L "$module" | sed -nE 's/^[[:space:]]*(@loader_path\/\.\.\/\.\.\/Frameworks\/.*) \(compatibility version .*/\1/p')
+    case "$plugin" in
+        krellmoon) mv "$app/Contents/Resources/plugins/krellmoon" "$folder/" ;;
+        krellspectrum) mv "$app/Contents/Helpers/krellspectrum-coreaudio" "$folder/" ;;
+        krellbluetooth) mv "$app/Contents/Helpers/krellbt-battery" "$folder/" ;;
+    esac
+    /usr/bin/codesign --force --sign "${KRELLIX_SIGN_IDENTITY:--}" "$module"
+    for helper in "$folder"/krellbt-battery "$folder"/krellspectrum-coreaudio; do
+        if [[ -f "$helper" ]]; then /usr/bin/codesign --force --sign "${KRELLIX_SIGN_IDENTITY:--}" "$helper"; fi
+    done
+    addon="$out/krellix-$plugin-$release-Darwin-$arch.tar.gz"
+    [[ ! -e "$addon" ]] || { echo "Refusing to overwrite $addon" >&2; exit 1; }
+    COPYFILE_DISABLE=1 tar -czf "$addon" -C "$folder" .
+    addons+=("$addon")
+done
+rmdir "$app/Contents/PlugIns/krellix" "$app/Contents/Resources/plugins" "$app/Contents/Helpers"
 /usr/bin/codesign --force --deep --sign "${KRELLIX_SIGN_IDENTITY:--}" "$app"
 /usr/bin/codesign --verify --deep --strict "$app"
 /usr/bin/osacompile -o "$stage/Krellix All.app" -e 'do shell script "/Applications/Krellix.app/Contents/Resources/cli/krellix-all start"'
@@ -77,6 +105,6 @@ printf '\nBuild: %s (%s). Requires macOS %s or later.\n' "$release" "$arch" "$mi
 ln -s /Applications "$stage/Applications"
 /usr/bin/hdiutil create -volname "Krellix $release" -srcfolder "$stage" -format UDZO "$out/$name.dmg"
 COPYFILE_DISABLE=1 tar -czf "$out/$name.tar.gz" -C "$stage" Krellix.app 'Krellix All.app' README.txt
-bash "$root/packaging/macos/test-package.sh" "$out/$name.tar.gz" "$arch"
+bash "$root/packaging/macos/test-package.sh" "$out/$name.tar.gz" "$arch" "${addons[@]}"
 (cd "$out" && shasum -a 256 "$name.dmg" "$name.tar.gz" > "$name.sha256")
 printf 'Stage: %s\nOutput: %s\n' "$stage" "$out/$name"
