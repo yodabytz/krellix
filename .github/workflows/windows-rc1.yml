@@ -1,7 +1,8 @@
 name: Krellix 1.0 RC1 for Windows
 on:
   push:
-    tags: ['v1.0.0-rc1']
+    branches: ['release/v1.0.0-rc1']
+    paths: ['.github/workflows/windows-rc1.yml']
 
 permissions:
   contents: read
@@ -13,6 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: v1.0.0-rc1
           persist-credentials: false
       - name: Verify portable runtime baseline
         shell: pwsh
@@ -37,19 +39,31 @@ jobs:
           set -euo pipefail
           export QT_FORCE_STDERR_LOGGING=1
           portable=$(cygpath -u "$RUNNER_TEMP")/portable/Krellix
-          [[ "$(pacman -Q mingw-w64-ucrt-x86_64-qt6-base)" == 'mingw-w64-ucrt-x86_64-qt6-base 6.12.0-'* ]]
+          [[ "$(pacman -Q mingw-w64-ucrt-x86_64-qt6-base)" == 'mingw-w64-ucrt-x86_64-qt6-base 6.12.1-'* ]]
           [[ "$(g++ -dumpfullversion)" == 16.2.0 ]]
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
             "-DKRELLIX_SENSOR_DIR=$(cygpath -m "$portable/sensors")"
           cmake --build build --target krellix krelltop krellmail krellweather settings-lifecycle windows-core windows-sensors remote-reconnect chart-panel-layout theme-animation -j 4
           ctest --test-dir build -R '^(settings-lifecycle|windows-(core|sensors|remote-isolation)|remote-reconnect|chart-panel-layout-(1|1\.5|2)|theme-animation)$' --output-on-failure
+          deploy=$(cygpath -u "$RUNNER_TEMP")/candidate/Krellix
+          mkdir -p "$deploy/licenses"
+          cp -a "$portable/sensors" "$portable/crash-report.ps1" "$deploy/"
+          cp -a "$portable/licenses/LibreHardwareMonitor" "$deploy/licenses/"
+          cp -a /ucrt64/share/licenses/. "$deploy/licenses/"
+          cp LICENSE "$deploy/licenses/Krellix-LICENSE"
+          cp -a themes "$deploy/"
+          cp build/sensors-candidate/krellix.exe "$deploy/"
+          windeployqt6 --release --no-translations --no-system-d3d-compiler --no-opengl-sw --dir "$(cygpath -m "$deploy")" "$(cygpath -m "$deploy/krellix.exe")"
+          cmake "-DBUNDLE=$(cygpath -m "$deploy")" "-DQT_BIN=$(cygpath -m /ucrt64/bin)" \
+            -DCMAKE_GET_RUNTIME_DEPENDENCIES_PLATFORM=windows+pe -DCMAKE_GET_RUNTIME_DEPENDENCIES_TOOL=objdump \
+            "-DCMAKE_GET_RUNTIME_DEPENDENCIES_COMMAND=$(cygpath -m /ucrt64/bin/objdump.exe)" \
+            -P packaging/windows/bundle.cmake
       - name: Test the extracted RC and standalone plugins
         shell: pwsh
         run: |
           $out = "$env:RUNNER_TEMP/release"
-          $hostDir = "$env:RUNNER_TEMP/portable/Krellix"
+          $hostDir = "$env:RUNNER_TEMP/candidate/Krellix"
           New-Item -ItemType Directory -Path $out | Out-Null
-          Copy-Item 'build/sensors-candidate/krellix.exe' "$hostDir/krellix.exe" -Force
           Copy-Item 'packaging/windows/README.md' "$hostDir/README-Windows.md" -Force
           $zip = "$out/krellix-1.0.0-rc1-windows-x86_64.zip"
           Compress-Archive -LiteralPath $hostDir -DestinationPath $zip
