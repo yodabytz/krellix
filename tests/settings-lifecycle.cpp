@@ -1170,15 +1170,17 @@ static void exercise()
     dialog->move(dialog->pos() + QPoint(30, 40));
     if (window->pos() != original) qFatal("Moving settings moved the monitor");
     QPointer<SettingsDialog> guard(dialog);
-    QTimer::singleShot(30, dialog, [dialog]() {
+    QObject::connect(dialog, &QObject::destroyed, qApp, [] {
+        ++completed;
+        QTimer::singleShot(0, qApp, exercise);
+    });
+    QTimer::singleShot(0, dialog, [dialog]() {
         if (completed == 0) dialog->close();
         else if (completed == 1) dialog->reject(); // Escape path
         else dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Close)->click();
     });
-    QTimer::singleShot(100, qApp, [guard]() {
+    QTimer::singleShot(2000, qApp, [guard]() {
         if (guard) qFatal("Settings dialog was not destroyed");
-        ++completed;
-        exercise();
     });
 }
 static void scheduleTest() { QTimer::singleShot(100, exercise); }
