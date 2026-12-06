@@ -37,14 +37,18 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-qt6-base
       - name: Build and test the plugin and helper
         shell: msys2 {0}
         run: |
           set -euo pipefail
           export QT_FORCE_STDERR_LOGGING=1
           portable=$(cygpath -u "$RUNNER_TEMP")/portable/Krellix
-          [[ "$(pacman -Q mingw-w64-ucrt-x86_64-qt6-base)" == 'mingw-w64-ucrt-x86_64-qt6-base 6.12.0-'* ]]
+          qt=mingw-w64-ucrt-x86_64-qt6-base-6.12.0-2-any.pkg.tar.zst
+          dep_dir=$(mktemp -d)
+          curl --proto '=https' -fsSL "https://repo.msys2.org/mingw/ucrt64/$qt" -o "$dep_dir/$qt"
+          printf '%s  %s\n' '246643d344183a70fcd4bed2d3a3d26fc75d99109c6cfe589a5461e67536392a' "$dep_dir/$qt" | sha256sum -c
+          pacman -U --noconfirm "$dep_dir/$qt"
+          pacman -Q mingw-w64-ucrt-x86_64-qt6-base
           [[ "$(g++ -dumpfullversion)" == 16.2.0 ]]
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
             -DKRELLIX_PRERELEASE=windows-preview.19 \
