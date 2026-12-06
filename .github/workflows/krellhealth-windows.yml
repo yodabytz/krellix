@@ -23,9 +23,9 @@ jobs:
       - name: Verify the published portable host
         shell: pwsh
         run: |
-          $archive = Join-Path $env:RUNNER_TEMP 'krellix-preview11.zip'
-          Invoke-WebRequest 'https://repo.cerberix.org/windows/krellix-0.1.2-windows-preview.11-x86_64.zip' -OutFile $archive
-          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne 'ae5679504af1548c75ff34132e68afae2d0959f9be0360f68a0854345ff12325') {
+          $archive = Join-Path $env:RUNNER_TEMP 'krellix-preview19.zip'
+          Invoke-WebRequest 'https://repo.cerberix.org/windows/krellix-0.1.2-windows-preview.19-x86_64.zip' -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne 'f7073fb68799c96b0cdcd4b7f0d30ce2e6b25fe77f093fa5a318a09f405925c2') {
             throw 'Unexpected portable host archive'
           }
           Expand-Archive -LiteralPath $archive -DestinationPath "$env:RUNNER_TEMP\portable"
@@ -47,7 +47,7 @@ jobs:
           [[ "$(pacman -Q mingw-w64-ucrt-x86_64-qt6-base)" == 'mingw-w64-ucrt-x86_64-qt6-base 6.12.0-'* ]]
           [[ "$(g++ -dumpfullversion)" == 16.2.0 ]]
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
-            -DKRELLIX_PRERELEASE=windows-preview.11 \
+            -DKRELLIX_PRERELEASE=windows-preview.19 \
             "-DKRELLIX_SENSOR_DIR=$(cygpath -m "$portable/sensors")"
           cmake --build build --target krellhealth-integration krellhealth-data -j 4
           cp "$portable/"*.dll build/krellhealth-test-host/
@@ -77,7 +77,7 @@ jobs:
             $loaded = $false
             for ($i = 0; $i -lt 24; $i++) {
               if ($app.HasExited) { throw "Portable host exited: $($app.ExitCode)" }
-              if (Select-String -LiteralPath $log -Pattern 'io.krellix.krellhealth.*0\.1\.1-windows\.4.*factory ready' -Quiet) {
+              if (Select-String -LiteralPath $log -Pattern 'io.krellix.krellhealth.*0\.1\.2-windows\.5.*factory ready' -Quiet) {
                 $loaded = $true
                 break
               }
@@ -90,6 +90,6 @@ jobs:
           }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: krellhealth-windows.4
+          name: krellhealth-windows.5-preview.19
           path: ${{ runner.temp }}/health-package/*.zip
           if-no-files-found: error

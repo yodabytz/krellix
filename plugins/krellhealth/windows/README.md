@@ -1,6 +1,6 @@
 # KrellHealth for Windows
 
-Requires the matching Krellix 0.1.2-windows-preview.11 x86-64 host. The
+Requires the matching Krellix 0.1.2-windows-preview.19 x86-64 host. The
 installer verifies the host, DLL and helper hashes and refuses to overwrite
 an unknown/different installed build. No administrator rights are needed.
 
@@ -35,8 +35,10 @@ counts and text sizes are bounded; tooltip text is HTML-escaped.
 
 Clear health is displayed as a heart followed by OK, matching the original
 plugin. Missing data, unavailable checks and warnings never show a healthy heart.
-Themes can replace the heart with `images.panel_icon_krellhealth_heart`.
-This only changes the artwork; the OK text and detailed tooltip are unchanged.
+Themes can replace the heart with `images.panel_icon_krellhealth_heart` or
+provide `images.panel_icon_krellhealth_status_*` artwork for the healthy,
+info, warning, critical, and checking states. Status text and findings remain
+unchanged.
 
 ## API References
 
