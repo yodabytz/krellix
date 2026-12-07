@@ -52,6 +52,7 @@ jobs:
           app="$scratch/Krellix.app"
           codesign --verify --deep --strict "$app"
           plugin="$app/Contents/PlugIns/krellix/libkrelltop.so"
+          mkdir -p "$(dirname "$plugin")"
           install -m755 build/plugins/libkrelltop.so "$plugin"
           for name in QtWidgets QtGui QtCore; do
             framework="$name.framework/Versions/A/$name"

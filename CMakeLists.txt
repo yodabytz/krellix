@@ -516,7 +516,7 @@ foreach(extra_plugin krellhealth krellstack krellbluetooth krellpkg)
     install(TARGETS ${extra_plugin} LIBRARY DESTINATION lib/krellix/plugins)
 endforeach()
 
-if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
+if(APPLE OR CMAKE_SYSTEM_NAME MATCHES "^(Linux|FreeBSD)$")
     add_subdirectory(plugins/krelltop/macos)
 endif()
 
