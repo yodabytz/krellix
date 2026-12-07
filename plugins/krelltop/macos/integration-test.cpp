@@ -5,6 +5,7 @@
 
 #include <QApplication>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QPluginLoader>
 #include <QProcess>
 #include <QSettings>
@@ -61,7 +62,20 @@ int main(int argc, char **argv)
         std::unique_ptr<QWidget> panel(monitor->createWidget(nullptr));
         waitFor([&] { return panel->toolTip().contains("Top memory"); }, "Local sample missing");
         check(panel->toolTip().contains("pid "), "No local process IDs");
+        QFile fixture(config.filePath(QStringLiteral("ps-fixture")));
+        check(fixture.open(QIODevice::WriteOnly), "Could not create sampler fixture");
+        fixture.write("#!/bin/sh\nprintf '%s 450 50 900000 self-sampler\\n' \"$$\"\n"
+                      "printf '2147483647 350 1 8192 ps\\n'\n");
+        check(fixture.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                                     | QFileDevice::ExeOwner), "Could not set sampler permissions");
+        fixture.close();
+        auto *sampler = monitor->findChild<QProcess *>();
+        check(sampler != nullptr, "Missing process sampler");
+        sampler->setProgram(fixture.fileName());
         monitor->tick();
+        waitFor([&] { return panel->toolTip().contains("ps  pid 2147483647  cpu 350%"); },
+                "A different ps process or its multi-core reading was lost");
+        check(!panel->toolTip().contains("self-sampler"), "Sampler ranked itself");
         monitor->shutdown();
     }
 
@@ -93,5 +107,5 @@ int main(int argc, char **argv)
     check(!monitor->findChild<QProcess *>(), "Remote mode created a local sampler");
     check(!server.hasPendingConnections(), "Plugin opened a second telemetry connection");
     monitor->shutdown();
-    qInfo("PASS: Mac process sampling, per-profile enablement, CPU and memory rankings, remote-only data, disconnect and shutdown");
+    qInfo("PASS: POSIX process sampling, sampler PID exclusion, rankings, remote isolation and shutdown");
 }

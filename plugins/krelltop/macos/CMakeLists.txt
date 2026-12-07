@@ -1,7 +1,9 @@
 add_library(krelltop MODULE KrelltopPlugin.cpp)
 target_include_directories(krelltop PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(krelltop PRIVATE Qt6::Widgets)
-target_link_options(krelltop PRIVATE -Wl,-undefined,dynamic_lookup)
+if(APPLE)
+    target_link_options(krelltop PRIVATE -Wl,-undefined,dynamic_lookup)
+endif()
 set_target_properties(krelltop PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins")
 install(TARGETS krelltop LIBRARY DESTINATION lib/krellix/plugins)
 

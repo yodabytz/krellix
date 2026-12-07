@@ -57,7 +57,7 @@ void appendRanking(QStringList &lines, const QString &title, const QList<TopProc
     }
 }
 
-QList<TopProcessInfo> parseProcesses(const QByteArray &output)
+QList<TopProcessInfo> parseProcesses(const QByteArray &output, qint64 samplerPid)
 {
     static const QRegularExpression rowPattern(
         QStringLiteral(R"(^\s*(\d+)\s+([0-9.]+)\s+([0-9.]+)\s+(\d+)\s+(\S.*)$)"));
@@ -71,7 +71,7 @@ QList<TopProcessInfo> parseProcesses(const QByteArray &output)
         const double cpu = match.captured(2).toDouble(&cpuOk);
         const double mem = match.captured(3).toDouble(&memOk);
         const int pid = match.captured(1).toInt();
-        if (pid > 0 && cpuOk && memOk && std::isfinite(cpu) && std::isfinite(mem))
+        if (pid > 0 && pid != samplerPid && cpuOk && memOk && std::isfinite(cpu) && std::isfinite(mem))
             rows.append({pid, cpu, mem, match.captured(4).toLongLong(), match.captured(5).trimmed(), {}});
     }
     return rows;
@@ -138,6 +138,7 @@ private:
         if (!m_process) {
             m_process = new QProcess(this);
             m_process->setProgram(QStringLiteral("/bin/ps"));
+            connect(m_process, &QProcess::started, this, [this] { m_samplerPid = m_process->processId(); });
             m_process->setArguments({QStringLiteral("-Aww"), QStringLiteral("-o"), QStringLiteral("pid="),
                                      QStringLiteral("-o"), QStringLiteral("%cpu="), QStringLiteral("-o"),
                                      QStringLiteral("%mem="), QStringLiteral("-o"), QStringLiteral("rss="),
@@ -165,10 +166,11 @@ private:
                     showStatus(QStringLiteral("Process sample failed"));
                     return;
                 }
-                showRows(parseProcesses(output), false);
+                showRows(parseProcesses(output, m_samplerPid), false);
             });
         }
         if (m_process->state() == QProcess::NotRunning) {
+            m_samplerPid = 0;
             m_deadline->start(2000);
             m_process->start();
         }
@@ -225,6 +227,7 @@ private:
     QList<QPointer<Decal>> m_decals;
     QPointer<RemoteSource> m_remote;
     QProcess *m_process = nullptr;
+    qint64 m_samplerPid = 0;
     QTimer *m_deadline = nullptr;
     bool m_stopped = false;
 };

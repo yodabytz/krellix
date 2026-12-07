@@ -1,0 +1,71 @@
+name: KrellTop portability
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/krelltop-sampler-pid]
+
+permissions:
+  contents: read
+
+jobs:
+  freebsd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+        with:
+          release: '15.1'
+          usesh: true
+          prepare: pkg install -y cmake ninja qt6-base python3
+          run: |
+            set -eu
+            cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+            cmake --build build --target krellixd krelltop-integration -j2
+            ctest --test-dir build -R '^krelltop-integration$' --output-on-failure
+            python3 tests/krelltop-daemon.py "$PWD/build/bin/krellixd"
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Verify the published host
+        shell: pwsh
+        run: |
+          $path = "$env:RUNNER_TEMP\kre19.zip"
+          Invoke-WebRequest 'https://repo.cerberix.org/windows/krellix-0.1.2-windows-preview.19-x86_64.zip' -OutFile $path
+          if ((Get-FileHash -LiteralPath $path).Hash -ne 'f7073fb68799c96b0cdcd4b7f0d30ce2e6b25fe77f093fa5a318a09f405925c2') {
+            throw 'Unexpected portable host'
+          }
+          Expand-Archive -LiteralPath $path -DestinationPath "$env:RUNNER_TEMP\portable"
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+      - name: Test native and remote process readings
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          qt=mingw-w64-ucrt-x86_64-qt6-base-6.12.0-2-any.pkg.tar.zst
+          deps=$(mktemp -d)
+          curl --proto '=https' -fsSL "https://repo.msys2.org/mingw/ucrt64/$qt" -o "$deps/$qt"
+          printf '%s  %s\n' '246643d344183a70fcd4bed2d3a3d26fc75d99109c6cfe589a5461e67536392a' "$deps/$qt" | sha256sum -c
+          pacman -U --noconfirm "$deps/$qt"
+          portable=$(cygpath -u "$RUNNER_TEMP")/portable/Krellix
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
+            -DKRELLIX_PRERELEASE=windows-preview.19 "-DKRELLIX_SENSOR_DIR=$(cygpath -m "$portable/sensors")"
+          cmake --build build --target krelltop-native krelltop-integration -j4
+          cp "$portable/"*.dll build/krelltop-test-host/
+          mkdir -p build/krelltop-test-host/platforms
+          offscreen=$(find /ucrt64 -path '*/platforms/qoffscreen.dll' -type f -print -quit)
+          test -n "$offscreen"
+          cp "$offscreen" build/krelltop-test-host/platforms/
+          ctest --test-dir build -R '^krelltop-(native|integration)$' --output-on-failure
