@@ -26,6 +26,62 @@ jobs:
             cmake --build build --target krellixd krelltop-integration -j2
             ctest --test-dir build -R '^krelltop-integration$' --output-on-failure
             python3 tests/krelltop-daemon.py "$PWD/build/bin/krellixd"
+            python3 tests/krelltop-daemon.py "$PWD/build/bin/krellixd" --real-ps
+  apple-silicon:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Test the native plugin and the published Apple silicon host
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '15.0'
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          brew install qtbase ninja
+          scratch=$(mktemp -d)
+          qt=$(brew --prefix qtbase)
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_PREFIX_PATH="$qt"
+          cmake --build build --target krelltop-integration -j3
+          ctest --test-dir build -R '^krelltop-integration$' --output-on-failure
+          curl -fsSL 'https://repo.cerberix.org/macos/arm64/krellix-0.1.2-20261129.6.1-Darwin-arm64-selfcontained.tar.gz' -o "$scratch/host.tar.gz"
+          printf '%s  %s\n' '5ba5ea1611a5bac646ec67418680ceaab1f80a8d2572d8009d594d4a7d49412c' "$scratch/host.tar.gz" | shasum -a 256 -c
+          tar -xzf "$scratch/host.tar.gz" -C "$scratch" Krellix.app
+          app="$scratch/Krellix.app"
+          codesign --verify --deep --strict "$app"
+          plugin="$app/Contents/PlugIns/krellix/libkrelltop.so"
+          install -m755 build/plugins/libkrelltop.so "$plugin"
+          for name in QtWidgets QtGui QtCore; do
+            framework="$name.framework/Versions/A/$name"
+            old=$(otool -L "$plugin" | awk -v suffix="$framework" '$1 ~ suffix "$" {print $1}')
+            test -f "$app/Contents/Frameworks/$framework"
+            install_name_tool -change "$old" "@loader_path/../../Frameworks/$framework" "$plugin"
+          done
+          codesign --force --sign - "$plugin"
+          codesign --force --sign - --preserve-metadata=entitlements,requirements,flags,runtime "$app"
+          codesign --verify --deep --strict "$app"
+          mkdir -p "$scratch/home/.config/krellix"
+          printf '[plugins]\nkrelltop\\enabled=true\n' > "$scratch/home/.config/krellix/krellix-sampler.ini"
+          HOME="$scratch/home" XDG_CONFIG_HOME="$scratch/home/.config" QT_QPA_PLATFORM=offscreen \
+            QT_LOGGING_RULES='krellix.plugin.info=true;krellix.krelltop.debug=true' \
+            "$app/Contents/MacOS/krellix" --instance sampler --monitors host,krelltop > "$scratch/host.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 12); do
+            if grep -Fq 'Local process rows displayed: 3' "$scratch/host.log"; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          grep -F 'Local process rows displayed: 3' "$scratch/host.log" || { tail -35 "$scratch/host.log"; exit 1; }
+          mkdir -p out
+          tar -czf out/krellix-krelltop-0.1.2-20261207.1-Darwin-arm64.tar.gz -C "$(dirname "$plugin")" libkrelltop.so
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: krelltop-sampler-arm64
+          path: out/*.tar.gz
+          if-no-files-found: error
   windows:
     runs-on: windows-latest
     timeout-minutes: 20
